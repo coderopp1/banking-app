@@ -235,10 +235,17 @@
 // frontend/src/components/Navbar.js
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 export default function Navbar({ onLogout }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    onLogout(); // Remove token, set auth state
+    navigate('/'); // ✅ Navigate after logout
+  };
 
   const handleLinkClick = () => {
     setIsMenuOpen(false);
@@ -293,7 +300,7 @@ export default function Navbar({ onLogout }) {
               Profile
             </Link>
             <button
-              onClick={onLogout}
+              onClick={handleLogout}
               className="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded-full text-sm font-medium transition"
             >
               Logout

@@ -1,11 +1,50 @@
 const db = require('../utils/db');
 
-exports.getHistory =  async (req, res) => {
+// exports.getHistory =  async (req, res) => {
+//   const page = parseInt(req.query.page) || 1;
+//   const limit = parseInt(req.query.limit) || 10;
+//   const offset = (page - 1) * limit;
+
+//   const search = req.query.search || '';
+
+//   db.get(`SELECT id FROM accounts WHERE userId = ?`, [req.userId], (err, acc) => {
+//     if (err || !acc) return res.status(404).json({ error: 'Account not found' });
+
+//     let sql = `SELECT * FROM transactions WHERE accountId = ?`;
+//     let params = [acc.id];
+
+//     if (search) {
+//       sql += ` AND (description LIKE ? OR amount = ? OR date LIKE ?)`;
+//       params.push(`%${search}%`, search, `%${search}%`);
+//     }
+
+//     sql += ` ORDER BY date DESC LIMIT ? OFFSET ?`;
+//     params.push(limit, offset);
+
+//     db.all(sql, params, (err, rows) => {
+//       if (err) return res.status(500).json({ error: 'Failed to fetch transactions' });
+
+//       db.get(`SELECT count(*) as count FROM transactions WHERE accountId = ?` + (search ? ` AND (description LIKE ? OR amount = ? OR date LIKE ?)` : ''), 
+//         search ? [...[acc.id], `%${search}%`, search, `%${search}%`] : [acc.id], 
+//         (err2, countRow) => {
+//           res.json({
+//             transactions: rows,
+//             total: countRow.count,
+//             page,
+//             totalPages: Math.ceil(countRow.count / limit)
+//           });
+//         });
+//     });
+//   });
+// }
+exports.getHistory = async (req, res) => {
   const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
+  const limit = parseInt(req.query.limit) || 5;
   const offset = (page - 1) * limit;
 
   const search = req.query.search || '';
+  const fromDate = req.query.from; // "2025-01-01"
+  const toDate = req.query.to;     // "2025-01-31"
 
   db.get(`SELECT id FROM accounts WHERE userId = ?`, [req.userId], (err, acc) => {
     if (err || !acc) return res.status(404).json({ error: 'Account not found' });
@@ -13,6 +52,17 @@ exports.getHistory =  async (req, res) => {
     let sql = `SELECT * FROM transactions WHERE accountId = ?`;
     let params = [acc.id];
 
+    // Add date filters
+    if (fromDate) {
+      sql += ` AND date >= ?`;
+      params.push(`${fromDate} 00:00:00`);
+    }
+    if (toDate) {
+      sql += ` AND date <= ?`;
+      params.push(`${toDate} 23:59:59`);
+    }
+
+    // Add search
     if (search) {
       sql += ` AND (description LIKE ? OR amount = ? OR date LIKE ?)`;
       params.push(`%${search}%`, search, `%${search}%`);
@@ -24,19 +74,34 @@ exports.getHistory =  async (req, res) => {
     db.all(sql, params, (err, rows) => {
       if (err) return res.status(500).json({ error: 'Failed to fetch transactions' });
 
-      db.get(`SELECT count(*) as count FROM transactions WHERE accountId = ?` + (search ? ` AND (description LIKE ? OR amount = ? OR date LIKE ?)` : ''), 
-        search ? [...[acc.id], `%${search}%`, search, `%${search}%`] : [acc.id], 
-        (err2, countRow) => {
-          res.json({
-            transactions: rows,
-            total: countRow.count,
-            page,
-            totalPages: Math.ceil(countRow.count / limit)
-          });
+      // Count total (with same filters)
+      let countSql = `SELECT count(*) as count FROM transactions WHERE accountId = ?`;
+      let countParams = [acc.id];
+
+      if (fromDate) {
+        countSql += ` AND date >= ?`;
+        countParams.push(`${fromDate} 00:00:00`);
+      }
+      if (toDate) {
+        countSql += ` AND date <= ?`;
+        countParams.push(`${toDate} 23:59:59`);
+      }
+      if (search) {
+        countSql += ` AND (description LIKE ? OR amount = ? OR date LIKE ?)`;
+        countParams.push(`%${search}%`, search, `%${search}%`);
+      }
+
+      db.get(countSql, countParams, (err2, countRow) => {
+        res.json({
+          transactions: rows,
+          total: countRow.count,
+          page,
+          totalPages: Math.ceil(countRow.count / limit),
         });
+      });
     });
   });
-}
+};
 exports.transfer = async (req, res) => {
   const { toAccount, amount, description } = req.body;
   const amountNum = parseFloat(amount);

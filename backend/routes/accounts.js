@@ -47,9 +47,10 @@
 // backend/routes/accounts.js
 const express = require('express');
 const router = express.Router();
-
+const { updatePassword } = require('../controllers/accountController');
 const { getAccount, updateProfile } = require('../controllers/accountController');
 const { authenticateToken } = require('../middleware/authMiddleware');
+
 
 // Apply authentication middleware to all routes in this file
 router.use(authenticateToken);
@@ -59,5 +60,7 @@ router.get('/', getAccount);
 
 // PUT /api/accounts/profile - Update profile
 router.put('/profile', updateProfile);
+
+router.put('/password', authenticateToken, updatePassword);
 
 module.exports = router;
